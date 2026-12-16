@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const geo = require('geoip-country');
 
 // Never let one bad packet take the whole server down
 process.on('uncaughtException', (err) => console.error('[uncaughtException]', err));
@@ -40,7 +41,7 @@ app.use(
         defaultSrc: ["'self'"],
         // TODO: remove 'unsafe-inline' once the inline <script> in index.html
         // is moved to public/app.js and loaded with <script src="/app.js">
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.socket.io'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.socket.io', 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: [
           "'self'",
@@ -48,10 +49,12 @@ app.use(
           'wss://peerstream.onrender.com',
           'http://localhost:3000',
           'ws://localhost:3000',
-          'https://cdn.socket.io'
+          'https://cdn.socket.io',
+          'https://cdn.jsdelivr.net',
+          'https://api.mymemory.translated.net'
         ],
         mediaSrc: ["'self'", 'blob:', 'mediastream:'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://*.giphy.com'],
         frameAncestors: ["'none'"]
       }
     },
@@ -102,6 +105,13 @@ const REPORTS_TO_BAN = 3;
 const BLOCK_PAIR_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
 const VALID_REPORT_REASONS = new Set(['explicit', 'underage', 'harassment', 'spam']);
 const SEVERE_REPORT_REASONS = new Set(['explicit', 'underage']);
+const normEmoji = (e) => String(e).replace(/\uFE0F/g, '');
+const REACTION_MAP = new Map(
+  ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉'].map((e) => [normEmoji(e), e])
+);
+const ALLOWED_GAMES = new Set(['wyr', 'truths']);
+const GIF_HOST = /^media[0-9]*\.giphy\.com$/;
+const waitSamples = []; // recent queue wait times (ms), used for the wait estimate
 
 // In-memory state stores & anonymized audit log
 let waitingQueue = []; // { socketId, ip, interests }
@@ -163,6 +173,41 @@ function guard(handler) {
   };
 }
 
+function sanitizeCountry(raw) {
+  return typeof raw === 'string' && /^[a-z]{2}$/i.test(raw.trim())
+    ? raw.trim().toUpperCase()
+    : null;
+}
+
+function countryCompatible(seekerWant, seekerCountry, other) {
+  if (seekerWant && other.country !== seekerWant) return false;
+  if (other.wantCountry && seekerCountry !== other.wantCountry) return false;
+  return true;
+}
+
+function estimateWaitSeconds() {
+  if (waitSamples.length < 3) return null;
+  const sorted = [...waitSamples].sort((a, b) => a - b);
+  return Math.max(1, Math.round(sorted[Math.floor(sorted.length / 2)] / 1000));
+}
+
+// Only Giphy media URLs may be sent as GIFs (no tracking pixels or arbitrary links)
+function isValidGifUrl(u) {
+  if (typeof u !== 'string' || u.length > 400) return false;
+  try {
+    const url = new URL(u);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      GIF_HOST.test(url.hostname) &&
+      /^\/media\/[A-Za-z0-9._=\/-]+\.(gif|webp)$/.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
@@ -173,6 +218,44 @@ app.get('/health', (_req, res) => {
 
 app.get('/', (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+// GIF search proxy: keeps the Giphy API key on the server
+const gifLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+app.get('/api/gifs', gifLimiter, async (req, res) => {
+  const key = process.env.GIPHY_API_KEY;
+  if (!key) return res.status(503).json({ error: 'GIFs are not configured' });
+
+  const q = String(req.query.q || '').trim().slice(0, 50);
+  if (q && SEVERE_ABUSE_PATTERN.test(q)) return res.json({ gifs: [] });
+
+  const params = new URLSearchParams({ api_key: key, limit: '18', rating: 'pg', lang: 'en' });
+  if (q) params.set('q', q);
+
+  try {
+    const r = await fetch(
+      `https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}?${params}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!r.ok) return res.status(502).json({ error: 'GIF service error' });
+    const body = await r.json();
+    const gifs = (Array.isArray(body.data) ? body.data : [])
+      .map((g) => ({
+        id: String(g.id),
+        preview: g.images && g.images.fixed_width_small && g.images.fixed_width_small.url,
+        url: g.images && g.images.fixed_height && g.images.fixed_height.url
+      }))
+      .filter((g) => isValidGifUrl(g.url) && isValidGifUrl(g.preview));
+    return res.json({ gifs });
+  } catch {
+    return res.status(502).json({ error: 'GIF service unavailable' });
+  }
 });
 
 // Generic error handler: never leak stack traces to visitors
@@ -314,7 +397,7 @@ function recordReport(reporterSocket, targetSocket, rawReason) {
 
   // Avoid self-banning when testing multiple tabs on the same Wi-Fi
   if (!reporterIp || !targetIp || reporterIp === targetIp) {
-    return;
+    return 'received';
   }
 
   const now = Date.now();
@@ -333,7 +416,7 @@ function recordReport(reporterSocket, targetSocket, rawReason) {
       targetIp,
       `You have been suspended for 1 hour due to a severe safety violation (${reason}).`
     );
-    return;
+    return 'action-taken';
   }
 
   let strikes = reportStrikes.get(targetIp);
@@ -363,7 +446,9 @@ function recordReport(reporterSocket, targetSocket, rawReason) {
       targetIp,
       'You have been suspended for 1 hour due to multiple user reports.'
     );
+    return 'action-taken';
   }
+  return 'received';
 }
 
 function isValidSignalPayload(data) {
@@ -402,7 +487,7 @@ function removeFromQueue(socketId) {
   waitingQueue = waitingQueue.filter((entry) => entry.socketId !== socketId);
 }
 
-function findPartner(socket, interests = []) {
+function findPartner(socket, interests = [], wantCountry = null) {
   removeFromQueue(socket.id);
 
   waitingQueue = waitingQueue.filter((entry) => {
@@ -412,12 +497,27 @@ function findPartner(socket, interests = []) {
 
   const eligibleEntries = waitingQueue.filter((entry) => {
     const candidate = io.sockets.sockets.get(entry.socketId);
-    return candidate && candidate.connected && !isBlocked(socket, candidate);
+    return (
+      candidate &&
+      candidate.connected &&
+      !isBlocked(socket, candidate) &&
+      countryCompatible(wantCountry, socket.data.country, entry)
+    );
   });
 
   if (eligibleEntries.length === 0) {
-    waitingQueue.push({ socketId: socket.id, ip: socket.data.ip, interests });
-    socket.emit('waiting');
+    waitingQueue.push({
+      socketId: socket.id,
+      ip: socket.data.ip,
+      interests,
+      country: socket.data.country,
+      wantCountry,
+      joinedAt: Date.now()
+    });
+    socket.emit('waiting', {
+      waitingCount: waitingQueue.length,
+      estimateSeconds: estimateWaitSeconds()
+    });
     return;
   }
 
@@ -434,10 +534,14 @@ function findPartner(socket, interests = []) {
   }
 
   removeFromQueue(chosenEntry.socketId);
+  if (chosenEntry.joinedAt) {
+    waitSamples.push(Date.now() - chosenEntry.joinedAt);
+    if (waitSamples.length > 30) waitSamples.shift();
+  }
   const partnerSocket = io.sockets.sockets.get(chosenEntry.socketId);
 
   if (!partnerSocket || !partnerSocket.connected) {
-    findPartner(socket, interests);
+    findPartner(socket, interests, wantCountry);
     return;
   }
 
@@ -500,6 +604,12 @@ io.use((socket, next) => {
 
   const ip = getClientIp(socket);
   socket.data.ip = ip;
+  try {
+    const g = geo.lookup(ip);
+    socket.data.country = g && g.country ? g.country : null;
+  } catch {
+    socket.data.country = null;
+  }
   socket.data.lastMatchTime = 0;
   socket.data.msgTimestamps = [];
   socket.data.buckets = {};
@@ -547,7 +657,7 @@ io.on('connection', (socket) => {
 
       const interests = sanitizeInterests(payload.interests);
       leaveRoom(socket, true);
-      findPartner(socket, interests);
+      findPartner(socket, interests, sanitizeCountry(payload.country));
     })
   );
 
@@ -605,6 +715,66 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
+    'reaction',
+    guard((emoji) => {
+      if (!allow(socket, 'reaction', 10, 5000)) return;
+      const roomId = socket.data.roomId;
+      if (!roomId || typeof emoji !== 'string' || emoji.length > 16) return;
+      const canonical = REACTION_MAP.get(normEmoji(emoji));
+      if (canonical) socket.to(roomId).emit('reaction', canonical);
+    })
+  );
+
+  // Generic relay for in-call games (Would You Rather, Two Truths and a Lie)
+  socket.on(
+    'game-msg',
+    guard((raw) => {
+      if (!allow(socket, 'game', 20, 10000)) return;
+      const roomId = socket.data.roomId;
+      const p = safePayload(raw);
+      if (!roomId || !ALLOWED_GAMES.has(p.game)) return;
+      const step = typeof p.step === 'string' ? p.step.replace(/[^a-z_]/g, '').slice(0, 20) : '';
+      if (!step) return;
+
+      let data = null;
+      if (typeof p.data === 'string') {
+        const r = filterChatMessage(p.data);
+        if (!r.allowed) {
+          if (r.reason) socket.emit('chat-blocked', r.reason);
+          return;
+        }
+        data = r.text.slice(0, 200);
+      } else if (Number.isInteger(p.data) && p.data >= 0 && p.data <= 10) {
+        data = p.data;
+      }
+      socket.to(roomId).emit('game-msg', { game: p.game, step, data });
+    })
+  );
+
+  socket.on(
+    'chat-gif',
+    guard((url, ack) => {
+      const reply = (v) => typeof ack === 'function' && ack(v);
+      const roomId = socket.data.roomId;
+      if (!roomId) return;
+
+      const now = Date.now();
+      socket.data.msgTimestamps = socket.data.msgTimestamps.filter(
+        (ts) => now - ts < CHAT_WINDOW_MS
+      );
+      if (socket.data.msgTimestamps.length >= CHAT_MAX_MESSAGES) {
+        socket.emit('rate-limited', 'You are sending messages too fast.');
+        return reply({ ok: false });
+      }
+      if (!isValidGifUrl(url)) return reply({ ok: false });
+
+      socket.data.msgTimestamps.push(now);
+      socket.to(roomId).emit('chat-gif', url);
+      return reply({ ok: true, url });
+    })
+  );
+
+  socket.on(
     'skip',
     guard((rawPayload) => {
       const payload = safePayload(rawPayload);
@@ -618,7 +788,7 @@ io.on('connection', (socket) => {
 
       const interests = sanitizeInterests(payload.interests);
       leaveRoom(socket, true);
-      findPartner(socket, interests);
+      findPartner(socket, interests, sanitizeCountry(payload.country));
     })
   );
 
@@ -635,14 +805,16 @@ io.on('connection', (socket) => {
       const partnerId = socket.data.partnerId;
       const targetSocket = partnerId ? io.sockets.sockets.get(partnerId) : null;
 
+      let status = 'no-partner';
       if (targetSocket) {
-        recordReport(socket, targetSocket, payload.reason);
+        status = recordReport(socket, targetSocket, payload.reason);
       }
+      socket.emit('report-result', { status });
 
       const interests = sanitizeInterests(payload.interests);
       leaveRoom(socket, true);
       socket.data.lastMatchTime = Date.now();
-      findPartner(socket, interests);
+      findPartner(socket, interests, sanitizeCountry(payload.country));
     })
   );
 
