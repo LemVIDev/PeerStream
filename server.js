@@ -5,9 +5,16 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+
+// Never let one bad packet take the whole server down
+process.on('uncaughtException', (err) => console.error('[uncaughtException]', err));
+process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err));
 
 const app = express();
 app.set('trust proxy', 1);
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const ALLOWED_ORIGINS = [
   'https://peerstream.onrender.com',
@@ -19,12 +26,20 @@ if (process.env.ALLOWED_ORIGIN) {
   ALLOWED_ORIGINS.push(process.env.ALLOWED_ORIGIN.trim());
 }
 
+// How many proxy hops sit in front of this app (Render = 1 by default).
+// The real client IP is the Nth entry from the END of X-Forwarded-For,
+// because the client controls everything at the start of that header.
+const CLIENT_IP_HOPS = Math.max(1, parseInt(process.env.CLIENT_IP_HOPS || '1', 10) || 1);
+const DEBUG_IP = process.env.DEBUG_IP === '1';
+
 // Security headers & Content Security Policy
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        // TODO: remove 'unsafe-inline' once the inline <script> in index.html
+        // is moved to public/app.js and loaded with <script src="/app.js">
         scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.socket.io'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: [
@@ -44,6 +59,22 @@ app.use(
   })
 );
 
+// Only this site may use the camera and microphone
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self)');
+  next();
+});
+
+// Basic HTTP rate limit per IP
+app.use(
+  rateLimit({
+    windowMs: 60 * 1000,
+    limit: 120,
+    standardHeaders: true,
+    legacyHeaders: false
+  })
+);
+
 app.use(
   cors({
     origin(origin, callback) {
@@ -57,7 +88,8 @@ app.use(
   })
 );
 
-app.use(express.static(__dirname));
+// Serve ONLY the public folder (server.js and package.json are no longer downloadable)
+app.use(express.static(PUBLIC_DIR));
 
 // Safety & rate-limit configuration
 const MAX_CONNECTIONS_PER_IP = 3;
@@ -101,6 +133,36 @@ function logAuditEvent(event) {
   console.log('[AUDIT]', JSON.stringify(entry));
 }
 
+// Treat any non-plain-object payload (null, string, array...) as an empty object
+function safePayload(p) {
+  return p && typeof p === 'object' && !Array.isArray(p) ? p : {};
+}
+
+// Sliding-window limiter usable for any socket event
+function allow(socket, key, max, windowMs) {
+  const now = Date.now();
+  const buckets = (socket.data.buckets = socket.data.buckets || {});
+  const recent = (buckets[key] || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    buckets[key] = recent;
+    return false;
+  }
+  recent.push(now);
+  buckets[key] = recent;
+  return true;
+}
+
+// Wrap handlers so an unexpected error is logged instead of crashing the process
+function guard(handler) {
+  return (...args) => {
+    try {
+      handler(...args);
+    } catch (err) {
+      console.error('[handler error]', err);
+    }
+  };
+}
+
 app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
@@ -110,7 +172,16 @@ app.get('/health', (_req, res) => {
 });
 
 app.get('/', (_req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+// Generic error handler: never leak stack traces to visitors
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error('[express error]', err && err.message);
+  res.status(err && err.message === 'Origin not allowed by CORS' ? 403 : 500).json({
+    error: 'Request failed'
+  });
 });
 
 const server = http.createServer(app);
@@ -158,7 +229,16 @@ function filterChatMessage(rawText) {
 function getClientIp(socket) {
   const forwarded = socket.handshake.headers['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim();
+    const parts = forwarded
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (DEBUG_IP) console.log('[DEBUG_IP] x-forwarded-for =', forwarded);
+    if (parts.length > 0) {
+      // Count from the END: entries at the start are client-controlled and spoofable
+      const idx = Math.max(0, parts.length - CLIENT_IP_HOPS);
+      return parts[idx];
+    }
   }
   return socket.handshake.address || 'unknown';
 }
@@ -391,19 +471,38 @@ function leaveRoom(socket, notifyPartner = true) {
   const roomId = socket.data.roomId;
   if (!roomId) return;
 
+  // Notify first, while the partner is still in the room
   if (notifyPartner) {
     socket.to(roomId).emit('partner-left');
   }
+
+  // Clear the partner's side too, so they can't act on a stale partner
+  const partner = socket.data.partnerId
+    ? io.sockets.sockets.get(socket.data.partnerId)
+    : null;
+  if (partner && partner.data.roomId === roomId) {
+    partner.leave(roomId);
+    partner.data.roomId = null;
+    partner.data.partnerId = null;
+  }
+
   socket.leave(roomId);
   socket.data.roomId = null;
   socket.data.partnerId = null;
 }
 
 io.use((socket, next) => {
+  // Block non-browser clients that present a foreign Origin
+  const origin = socket.handshake.headers.origin;
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+    return next(new Error('FORBIDDEN: Origin not allowed.'));
+  }
+
   const ip = getClientIp(socket);
   socket.data.ip = ip;
   socket.data.lastMatchTime = 0;
   socket.data.msgTimestamps = [];
+  socket.data.buckets = {};
 
   const banMins = getBanRemainingMinutes(ip);
   if (banMins > 0) {
@@ -429,104 +528,157 @@ io.use((socket, next) => {
 io.on('connection', (socket) => {
   broadcastOnlineCount();
 
-  socket.on('find-match', (payload = {}) => {
-    if (getBanRemainingMinutes(socket.data.ip) > 0) {
-      socket.disconnect(true);
-      return;
-    }
+  socket.on(
+    'find-match',
+    guard((rawPayload) => {
+      const payload = safePayload(rawPayload);
 
-    const now = Date.now();
-    if (now - socket.data.lastMatchTime < MATCH_COOLDOWN_MS) {
-      socket.emit('rate-limited', 'Please wait a moment before searching again.');
-      return;
-    }
-    socket.data.lastMatchTime = now;
-
-    const interests = sanitizeInterests(payload.interests);
-    leaveRoom(socket, true);
-    findPartner(socket, interests);
-  });
-
-  socket.on('signal', (data) => {
-    const roomId = socket.data.roomId;
-    if (!roomId || !isValidSignalPayload(data)) return;
-    socket.to(roomId).emit('signal', data);
-  });
-
-  socket.on('chat-message', (rawText, ack) => {
-    const roomId = socket.data.roomId;
-    if (!roomId) return;
-
-    const now = Date.now();
-    socket.data.msgTimestamps = socket.data.msgTimestamps.filter(
-      (ts) => now - ts < CHAT_WINDOW_MS
-    );
-
-    if (socket.data.msgTimestamps.length >= CHAT_MAX_MESSAGES) {
-      socket.emit('rate-limited', 'You are sending messages too fast.');
-      if (typeof ack === 'function') ack({ ok: false });
-      return;
-    }
-
-    const result = filterChatMessage(rawText);
-    if (!result.allowed) {
-      if (result.reason) {
-        socket.emit('chat-blocked', result.reason);
+      if (getBanRemainingMinutes(socket.data.ip) > 0) {
+        socket.disconnect(true);
+        return;
       }
-      if (typeof ack === 'function') ack({ ok: false });
-      return;
-    }
 
-    socket.data.msgTimestamps.push(now);
-    socket.to(roomId).emit('chat-message', result.text);
-    if (typeof ack === 'function') ack({ ok: true, text: result.text });
-  });
+      const now = Date.now();
+      if (now - socket.data.lastMatchTime < MATCH_COOLDOWN_MS) {
+        socket.emit('rate-limited', 'Please wait a moment before searching again.');
+        return;
+      }
+      socket.data.lastMatchTime = now;
 
-  socket.on('typing', (isTyping) => {
-    const roomId = socket.data.roomId;
-    if (roomId) {
-      socket.to(roomId).emit('typing', Boolean(isTyping));
-    }
-  });
+      const interests = sanitizeInterests(payload.interests);
+      leaveRoom(socket, true);
+      findPartner(socket, interests);
+    })
+  );
 
-  socket.on('skip', (payload = {}) => {
-    const now = Date.now();
-    if (now - socket.data.lastMatchTime < MATCH_COOLDOWN_MS) {
-      socket.emit('rate-limited', 'Please wait a moment before skipping again.');
-      return;
-    }
-    socket.data.lastMatchTime = now;
+  socket.on(
+    'signal',
+    guard((data) => {
+      if (!allow(socket, 'signal', 100, 10000)) return;
+      const roomId = socket.data.roomId;
+      if (!roomId || !isValidSignalPayload(data)) return;
+      socket.to(roomId).emit('signal', data);
+    })
+  );
 
-    const interests = sanitizeInterests(payload.interests);
-    leaveRoom(socket, true);
-    findPartner(socket, interests);
-  });
+  socket.on(
+    'chat-message',
+    guard((rawText, ack) => {
+      const roomId = socket.data.roomId;
+      if (!roomId) return;
 
-  socket.on('report-partner', (payload = {}) => {
-    const partnerId = socket.data.partnerId;
-    const targetSocket = partnerId ? io.sockets.sockets.get(partnerId) : null;
+      const now = Date.now();
+      socket.data.msgTimestamps = socket.data.msgTimestamps.filter(
+        (ts) => now - ts < CHAT_WINDOW_MS
+      );
 
-    if (targetSocket) {
-      recordReport(socket, targetSocket, payload.reason);
-    }
+      if (socket.data.msgTimestamps.length >= CHAT_MAX_MESSAGES) {
+        socket.emit('rate-limited', 'You are sending messages too fast.');
+        if (typeof ack === 'function') ack({ ok: false });
+        return;
+      }
 
-    const interests = sanitizeInterests(payload.interests);
-    leaveRoom(socket, true);
-    socket.data.lastMatchTime = Date.now();
-    findPartner(socket, interests);
-  });
+      const result = filterChatMessage(rawText);
+      if (!result.allowed) {
+        if (result.reason) {
+          socket.emit('chat-blocked', result.reason);
+        }
+        if (typeof ack === 'function') ack({ ok: false });
+        return;
+      }
 
-  socket.on('stop', () => {
-    removeFromQueue(socket.id);
-    leaveRoom(socket, true);
-  });
+      socket.data.msgTimestamps.push(now);
+      socket.to(roomId).emit('chat-message', result.text);
+      if (typeof ack === 'function') ack({ ok: true, text: result.text });
+    })
+  );
 
-  socket.on('disconnect', () => {
-    removeFromQueue(socket.id);
-    leaveRoom(socket, true);
-    broadcastOnlineCount();
-  });
+  socket.on(
+    'typing',
+    guard((isTyping) => {
+      if (!allow(socket, 'typing', 10, 5000)) return;
+      const roomId = socket.data.roomId;
+      if (roomId) {
+        socket.to(roomId).emit('typing', Boolean(isTyping));
+      }
+    })
+  );
+
+  socket.on(
+    'skip',
+    guard((rawPayload) => {
+      const payload = safePayload(rawPayload);
+
+      const now = Date.now();
+      if (now - socket.data.lastMatchTime < MATCH_COOLDOWN_MS) {
+        socket.emit('rate-limited', 'Please wait a moment before skipping again.');
+        return;
+      }
+      socket.data.lastMatchTime = now;
+
+      const interests = sanitizeInterests(payload.interests);
+      leaveRoom(socket, true);
+      findPartner(socket, interests);
+    })
+  );
+
+  socket.on(
+    'report-partner',
+    guard((rawPayload) => {
+      const payload = safePayload(rawPayload);
+
+      if (!allow(socket, 'report', 3, 60000)) {
+        socket.emit('rate-limited', 'You are reporting too fast.');
+        return;
+      }
+
+      const partnerId = socket.data.partnerId;
+      const targetSocket = partnerId ? io.sockets.sockets.get(partnerId) : null;
+
+      if (targetSocket) {
+        recordReport(socket, targetSocket, payload.reason);
+      }
+
+      const interests = sanitizeInterests(payload.interests);
+      leaveRoom(socket, true);
+      socket.data.lastMatchTime = Date.now();
+      findPartner(socket, interests);
+    })
+  );
+
+  socket.on(
+    'stop',
+    guard(() => {
+      removeFromQueue(socket.id);
+      leaveRoom(socket, true);
+    })
+  );
+
+  socket.on(
+    'disconnect',
+    guard(() => {
+      removeFromQueue(socket.id);
+      leaveRoom(socket, true);
+      broadcastOnlineCount();
+    })
+  );
 });
+
+// Periodically purge expired entries so memory can't grow forever
+setInterval(() => {
+  const now = Date.now();
+  for (const store of [bannedIps, blockedPairs, blockedSocketPairs]) {
+    for (const [key, expiresAt] of store) {
+      if (now >= expiresAt) store.delete(key);
+    }
+  }
+  for (const [ip, strikes] of reportStrikes) {
+    for (const [reporter, ts] of strikes) {
+      if (now - ts > REPORT_WINDOW_MS) strikes.delete(reporter);
+    }
+    if (strikes.size === 0) reportStrikes.delete(ip);
+  }
+}, 5 * 60 * 1000).unref();
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
