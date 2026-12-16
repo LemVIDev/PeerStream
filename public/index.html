@@ -114,7 +114,7 @@
       min-height: 0;
     }
 
-    /* Vertically Stacked 4:3 Cameras (Stranger Top, You Bottom) */
+    /* Desktop: Vertically Stacked 4:3 Cameras (Stranger Top, You Bottom) */
     .video-column {
       display: flex;
       flex-direction: column;
@@ -140,6 +140,24 @@
       max-width: 100%;
       min-height: 0;
       transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .local-pip-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 4 / 3;
+      height: calc((100% - 12px) / 2);
+      width: auto;
+      max-width: 100%;
+      min-height: 0;
+    }
+
+    .local-pip-slot > .video-card {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
     }
 
     /* Live voice activity glow when speaking */
@@ -408,8 +426,8 @@
       bottom: 10px;
       right: 10px;
       display: flex;
-      gap: 6px;
-      z-index: 4;
+      gap: 5px;
+      z-index: 5;
     }
 
     .icon-btn {
@@ -417,18 +435,30 @@
       backdrop-filter: blur(6px);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 10px;
+      padding: 6px 9px;
       min-height: 34px;
       border-radius: 8px;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 500;
       cursor: pointer;
       touch-action: manipulation;
+      white-space: nowrap;
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .icon-btn.active-mirror {
+      border-color: var(--accent);
+      color: #8fd1c4;
     }
 
     .icon-btn.off {
       background: var(--danger);
       border-color: var(--danger);
+      color: #fff;
     }
 
     .overlay-status {
@@ -647,17 +677,17 @@
       padding-bottom: max(10px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       display: flex;
-      gap: 7px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
     .btn {
       border: none;
       border-radius: 8px;
-      padding: 10px 13px;
+      padding: 10px 12px;
       min-height: 44px;
       font-weight: 600;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       cursor: pointer;
       transition: background 0.15s ease, opacity 0.15s ease;
       touch-action: manipulation;
@@ -672,7 +702,7 @@
     .btn-primary {
       background: var(--accent);
       color: #fff;
-      min-width: 92px;
+      min-width: 84px;
     }
 
     .btn-primary:hover:not(:disabled) {
@@ -683,7 +713,7 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 10px 11px;
+      padding: 10px 10px;
     }
 
     .btn-secondary:hover:not(:disabled) {
@@ -693,7 +723,7 @@
     .btn-skip {
       background: var(--danger);
       color: #fff;
-      min-width: 92px;
+      min-width: 84px;
     }
 
     .btn-skip:hover:not(:disabled) {
@@ -703,7 +733,204 @@
     .btn-confirm {
       background: var(--warn);
       color: #0f1419;
-      min-width: 92px;
+      min-width: 84px;
+    }
+
+    /* Mini-Games Drawer */
+    .game-panel {
+      display: none;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      max-height: 255px;
+      overflow-y: auto;
+    }
+
+    .game-panel.open {
+      display: flex;
+    }
+
+    .game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .game-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .game-tab {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .game-tab.active {
+      border-color: var(--accent);
+      background: rgba(61, 139, 125, 0.16);
+      color: #8fd1c4;
+    }
+
+    .game-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.15rem;
+      line-height: 1;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+
+    .game-close:hover {
+      color: var(--text);
+    }
+
+    .game-prompt-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .game-sub-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .wyr-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .wyr-choice {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 0.8rem;
+      line-height: 1.35;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .wyr-choice:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .wyr-choice.selected {
+      border-color: var(--accent);
+      background: rgba(61, 139, 125, 0.22);
+      color: #d4f5ee;
+    }
+
+    .wyr-choice.stranger-picked {
+      box-shadow: inset 0 0 0 1px var(--warn);
+    }
+
+    .truths-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .truths-row input[type="text"] {
+      padding: 6px 9px;
+      font-size: 0.82rem;
+    }
+
+    .lie-toggle {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .lie-toggle.is-lie {
+      background: rgba(184, 84, 84, 0.22);
+      border-color: var(--danger);
+      color: #f0b6b6;
+    }
+
+    .truths-guess-btn {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .truths-guess-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    .truths-guess-btn.guessed {
+      border-color: var(--warn);
+      background: rgba(196, 147, 69, 0.16);
+    }
+
+    .truths-guess-btn.actual-lie {
+      border-color: var(--danger);
+      background: rgba(184, 84, 84, 0.22);
+      color: #f5c2c2;
+    }
+
+    .truths-guess-btn.actual-truth {
+      border-color: var(--accent);
+      background: rgba(61, 139, 125, 0.14);
+    }
+
+    .game-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .game-mini-btn {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .game-mini-btn.accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .game-mini-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     /* Precautions, Do's & Don'ts Entry Gate Modal */
@@ -838,7 +1065,7 @@
       color: var(--text);
     }
 
-    /* Mobile Stacked Layout (4:3 Stranger Top, 4:3 You Bottom) */
+    /* Mobile Video-Call Stage: Full Stranger Feed + Floating Self-View PiP */
     @media (max-width: 820px) {
       header {
         height: 46px;
@@ -858,41 +1085,69 @@
       }
 
       .video-column {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        flex: 0 0 53%;
+        position: relative;
+        display: block;
+        flex: 0 0 47%;
+        width: 100%;
         height: auto;
         min-height: 220px;
-        max-height: 440px;
+        max-height: 400px;
       }
 
-      .video-card {
-        aspect-ratio: 4 / 3;
-        height: calc((100% - 8px) / 2);
-        width: auto;
-        max-width: 100%;
+      #remoteCard {
+        width: 100%;
+        height: 100%;
+        aspect-ratio: auto;
       }
 
-      .precheck-bar {
-        top: 6px;
+      #remoteCard .video-badge {
+        top: 34px;
         left: 6px;
-        right: 6px;
-        padding: 3px 7px;
-        font-size: 0.66rem;
-      }
-
-      .mic-meter-track {
-        width: 40px;
-      }
-
-      .video-badge {
-        bottom: 6px;
-        left: 6px;
+        bottom: auto;
         padding: 2px 7px;
         font-size: 0.68rem;
+      }
+
+      .local-pip-slot {
+        display: contents;
+      }
+
+      #localCard {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        width: 92px;
+        height: 124px;
+        aspect-ratio: auto;
+        border-radius: 10px;
+        border-width: 1.5px;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.62);
+        z-index: 6;
+      }
+
+      #localCard .precheck-bar {
+        top: 4px;
+        left: 4px;
+        right: 4px;
+        padding: 3px 5px;
+        font-size: 0.62rem;
+        justify-content: center;
+      }
+
+      #localCard .precheck-bar > span {
+        display: none;
+      }
+
+      #localCard .mic-meter-track {
+        width: 34px;
+        height: 5px;
+      }
+
+      #localCard .video-badge {
+        bottom: 4px;
+        left: 4px;
+        padding: 2px 6px;
+        font-size: 0.64rem;
       }
 
       .blur-toggle-btn {
@@ -913,6 +1168,7 @@
         top: 34px;
         right: 6px;
         width: 186px;
+        z-index: 9;
       }
 
       .blur-reveal-pill {
@@ -926,14 +1182,18 @@
       }
 
       .media-controls {
-        bottom: 6px;
-        right: 6px;
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        right: 108px;
+        flex-wrap: wrap;
         gap: 4px;
+        z-index: 6;
       }
 
       .icon-btn {
         padding: 4px 7px;
-        min-height: 28px;
+        min-height: 29px;
         font-size: 0.68rem;
       }
 
@@ -962,18 +1222,22 @@
       .controls-bar {
         padding: 8px 10px;
         padding-bottom: max(8px, env(safe-area-inset-bottom));
-        gap: 5px;
+        gap: 4px;
       }
 
       .btn {
-        padding: 9px 10px;
-        min-width: 72px;
-        font-size: 0.82rem;
+        padding: 9px 8px;
+        min-width: 64px;
+        font-size: 0.8rem;
       }
 
       .btn-secondary {
         min-width: auto;
-        padding: 9px 9px;
+        padding: 9px 7px;
+      }
+
+      .wyr-options {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -1108,29 +1372,32 @@
         </div>
       </div>
 
-      <div id="localCard" class="video-card">
-        <video id="localVideo" class="mirrored" autoplay muted playsinline></video>
+      <div class="local-pip-slot">
+        <div id="localCard" class="video-card">
+          <video id="localVideo" class="mirrored" autoplay muted playsinline></video>
 
-        <!-- Pre-Match Framing & Mic Sound Check -->
-        <div id="precheckBar" class="precheck-bar">
-          <span>Check framing &amp; speak to test mic</span>
-          <div class="mic-meter-wrap">
-            <span>Mic</span>
-            <div class="mic-meter-track">
-              <div id="micMeterFill" class="mic-meter-fill"></div>
+          <!-- Pre-Match Framing & Mic Sound Check -->
+          <div id="precheckBar" class="precheck-bar">
+            <span>Check framing &amp; speak to test mic</span>
+            <div class="mic-meter-wrap">
+              <span>Mic</span>
+              <div class="mic-meter-track">
+                <div id="micMeterFill" class="mic-meter-fill"></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="video-badge">
-          <span class="voice-dot"></span>
-          <span>You</span>
+          <div class="video-badge">
+            <span class="voice-dot"></span>
+            <span>You</span>
+          </div>
         </div>
 
         <div class="media-controls">
           <button id="toggleMicBtn" class="icon-btn" type="button">Mic On</button>
           <button id="toggleCamBtn" class="icon-btn" type="button">Cam On</button>
           <button id="flipCamBtn" class="icon-btn" type="button">Flip</button>
+          <button id="mirrorCamBtn" class="icon-btn active-mirror" type="button" title="Mirror front camera preview">Mirror On</button>
         </div>
       </div>
     </section>
@@ -1163,17 +1430,31 @@
       <div id="typingNote" class="typing-note"></div>
 
       <div id="reactionBar" class="reaction-bar" aria-label="Send a reaction"></div>
+
       <div id="gifPanel" class="gif-panel">
         <input id="gifSearch" type="text" placeholder="Search GIFs" maxlength="50" />
         <div id="gifGrid" class="gif-grid"></div>
       </div>
 
+      <!-- In-Call Mini-Games Drawer -->
+      <div id="gamePanel" class="game-panel">
+        <div class="game-header">
+          <div class="game-tabs">
+            <button id="tabWyr" class="game-tab active" type="button">Would You Rather</button>
+            <button id="tabTruths" class="game-tab" type="button">2 Truths &amp; a Lie</button>
+          </div>
+          <button id="closeGameBtn" class="game-close" type="button" aria-label="Close game">&times;</button>
+        </div>
+        <div id="gameBody"></div>
+      </div>
+
       <form id="chatForm" class="controls-bar">
         <button id="actionBtn" class="btn btn-primary" type="button">Start</button>
         <button id="promptBtn" class="btn btn-secondary" type="button" title="Send a random conversation starter" disabled>Topic</button>
+        <button id="gameBtn" class="btn btn-secondary" type="button" title="Play a mini-game" disabled>Games</button>
         <button id="gifBtn" class="btn btn-secondary" type="button" title="Send a GIF" disabled>GIF</button>
         <input id="chatInput" type="text" placeholder="Say hello..." autocomplete="off" disabled />
-        <button id="sendBtn" class="btn btn-primary" type="submit" style="min-width: 62px;" disabled>Send</button>
+        <button id="sendBtn" class="btn btn-primary" type="submit" style="min-width: 60px;" disabled>Send</button>
       </form>
     </section>
   </main>
@@ -1210,6 +1491,21 @@
       "What's an underrated app, book, or show more people should know about?"
     ];
 
+    // 11 prompts (indices 0..10 match server.js integer validation)
+    const WYR_PROMPTS = [
+      ['Always have to sing instead of speaking', 'Always have to dance everywhere you walk'],
+      ['Travel 100 years into the past', 'Travel 100 years into the future'],
+      ['Have unlimited free flights worldwide', 'Never pay for food at restaurants again'],
+      ['Be able to speak every human language', 'Be able to talk to animals'],
+      ['Only listen to one song for the rest of your life', 'Never listen to music again'],
+      ['Live in a cozy cabin in the mountains', 'Live in a glass house right on the beach'],
+      ['Have a rewind button for your life', 'Have a pause button for your life'],
+      ['Be famous for inventing something useful', 'Be rich in complete anonymity'],
+      ['Give up your smartphone for a year', 'Give up watching movies & shows for a year'],
+      ['Always be 10 minutes late everywhere', 'Always be 20 minutes early everywhere'],
+      ['Explore the deepest parts of the ocean', 'Explore outer space']
+    ];
+
     const socket = io(SIGNALING_URL, { autoConnect: true });
 
     const rulesModal = document.getElementById('rulesModal');
@@ -1236,6 +1532,7 @@
     const cancelReportBtn = document.getElementById('cancelReportBtn');
     const actionBtn = document.getElementById('actionBtn');
     const promptBtn = document.getElementById('promptBtn');
+    const gameBtn = document.getElementById('gameBtn');
     const chatForm = document.getElementById('chatForm');
     const chatInput = document.getElementById('chatInput');
     const sendBtn = document.getElementById('sendBtn');
@@ -1249,11 +1546,17 @@
     const toggleMicBtn = document.getElementById('toggleMicBtn');
     const toggleCamBtn = document.getElementById('toggleCamBtn');
     const flipCamBtn = document.getElementById('flipCamBtn');
+    const mirrorCamBtn = document.getElementById('mirrorCamBtn');
     const reactionBar = document.getElementById('reactionBar');
     const gifPanel = document.getElementById('gifPanel');
     const gifSearch = document.getElementById('gifSearch');
     const gifGrid = document.getElementById('gifGrid');
     const gifBtn = document.getElementById('gifBtn');
+    const gamePanel = document.getElementById('gamePanel');
+    const tabWyr = document.getElementById('tabWyr');
+    const tabTruths = document.getElementById('tabTruths');
+    const closeGameBtn = document.getElementById('closeGameBtn');
+    const gameBody = document.getElementById('gameBody');
     const qualityPill = document.getElementById('qualityPill');
     const countrySelect = document.getElementById('countrySelect');
     const remoteCard = document.getElementById('remoteCard');
@@ -1272,6 +1575,7 @@
     let typingTimeout = null;
     let interests = [];
     let facingMode = 'user';
+    let isFrontMirrored = true;
     let isMicEnabled = true;
     let isCamEnabled = true;
     let hasAgreedRules = sessionStorage.getItem('peerstream_agreed') === '1';
@@ -1589,11 +1893,21 @@
       return canvas.captureStream(30);
     }
 
+    function syncLocalMirrorUI() {
+      const isFront = facingMode === 'user';
+      const activeMirror = isFront && isFrontMirrored;
+      localVideo.classList.toggle('mirrored', activeMirror);
+      mirrorCamBtn.disabled = !isFront;
+      mirrorCamBtn.textContent = !isFront ? 'Mirror' : activeMirror ? 'Mirror On' : 'Mirror Off';
+      mirrorCamBtn.classList.toggle('active-mirror', activeMirror);
+    }
+
     async function ensureLocalMedia(forceRefresh = false) {
       if (localStream && !forceRefresh) {
         if (audioContext && audioContext.state === 'suspended') {
           audioContext.resume();
         }
+        syncLocalMirrorUI();
         return localStream;
       }
 
@@ -1611,13 +1925,14 @@
         });
         localStream.getAudioTracks().forEach((t) => { t.enabled = isMicEnabled; });
         localStream.getVideoTracks().forEach((t) => { t.enabled = isCamEnabled; });
-        localVideo.classList.toggle('mirrored', facingMode === 'user');
+        syncLocalMirrorUI();
         setupLiveMicMeter(localStream);
       } catch (_err) {
         if (!localStream) {
           appendMessage('Camera/mic blocked or unavailable — using simulated video stream.', 'system');
         }
         localStream = createFallbackCanvasStream();
+        syncLocalMirrorUI();
       }
 
       localVideo.srcObject = localStream;
@@ -1628,6 +1943,7 @@
       clearRevealTimers();
       closeReportMenu();
       stopQuality();
+      resetGameUI();
       pendingCandidates = [];
       hasStartedRevealTimer = false;
       isInGraceBlurWindow = false;
@@ -1853,8 +2169,418 @@
     function setExtrasEnabled(on) {
       reactionBar.querySelectorAll('button').forEach((b) => { b.disabled = !on; });
       gifBtn.disabled = !on;
-      if (!on) gifPanel.classList.remove('open');
+      gameBtn.disabled = !on;
+      if (!on) {
+        gifPanel.classList.remove('open');
+        resetGameUI();
+      }
     }
+
+    // Mini-Games: Would You Rather (wyr) & Two Truths and a Lie (truths)
+    const gameState = {
+      activeGame: 'wyr',
+      wyrIndex: 0,
+      wyrMyPick: null,
+      wyrStrangerPick: null,
+      truthsMode: 'write',
+      truthsInputs: ['', '', ''],
+      truthsLieIndex: 0,
+      truthsGuessIndex: null,
+      truthsReceived: ['', '', '']
+    };
+
+    function resetGameUI() {
+      gamePanel.classList.remove('open');
+      gameState.activeGame = 'wyr';
+      gameState.wyrMyPick = null;
+      gameState.wyrStrangerPick = null;
+      gameState.truthsMode = 'write';
+      gameState.truthsInputs = ['', '', ''];
+      gameState.truthsLieIndex = 0;
+      gameState.truthsGuessIndex = null;
+      gameState.truthsReceived = ['', '', ''];
+    }
+
+    function sendGameMsg(game, step, data = null) {
+      if (appState !== 'connected') return;
+      socket.emit('game-msg', { game, step, data });
+    }
+
+    function startWyrRound(broadcast = true) {
+      let nextIdx = Math.floor(Math.random() * WYR_PROMPTS.length);
+      if (nextIdx === gameState.wyrIndex && WYR_PROMPTS.length > 1) {
+        nextIdx = (nextIdx + 1) % WYR_PROMPTS.length;
+      }
+      gameState.activeGame = 'wyr';
+      gameState.wyrIndex = nextIdx;
+      gameState.wyrMyPick = null;
+      gameState.wyrStrangerPick = null;
+      if (broadcast) {
+        sendGameMsg('wyr', 'prompt', nextIdx);
+      }
+      renderGameUI();
+    }
+
+    function startTruthsRound(broadcast = true) {
+      gameState.activeGame = 'truths';
+      gameState.truthsMode = 'write';
+      gameState.truthsInputs = ['', '', ''];
+      gameState.truthsLieIndex = 0;
+      gameState.truthsGuessIndex = null;
+      gameState.truthsReceived = ['', '', ''];
+      if (broadcast) {
+        sendGameMsg('truths', 'invite', null);
+      }
+      renderGameUI();
+    }
+
+    function renderGameUI() {
+      tabWyr.classList.toggle('active', gameState.activeGame === 'wyr');
+      tabTruths.classList.toggle('active', gameState.activeGame === 'truths');
+      gameBody.textContent = '';
+
+      if (gameState.activeGame === 'wyr') {
+        const pair = WYR_PROMPTS[gameState.wyrIndex] || WYR_PROMPTS[0];
+        const title = document.createElement('div');
+        title.className = 'game-prompt-label';
+        title.textContent = 'Would You Rather...';
+        gameBody.appendChild(title);
+
+        const bothPicked = gameState.wyrMyPick !== null && gameState.wyrStrangerPick !== null;
+
+        const grid = document.createElement('div');
+        grid.className = 'wyr-options';
+
+        pair.forEach((label, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'wyr-choice';
+          if (gameState.wyrMyPick === idx) btn.classList.add('selected');
+          if (bothPicked && gameState.wyrStrangerPick === idx) {
+            btn.classList.add('stranger-picked');
+          }
+          btn.disabled = gameState.wyrMyPick !== null;
+
+          let suffix = '';
+          if (bothPicked) {
+            const tags = [];
+            if (gameState.wyrMyPick === idx) tags.push('You');
+            if (gameState.wyrStrangerPick === idx) tags.push('Stranger');
+            if (tags.length) suffix = ` (${tags.join(' & ')})`;
+          }
+          btn.textContent = `${idx === 0 ? 'A' : 'B'}: ${label}${suffix}`;
+
+          btn.addEventListener('click', () => {
+            if (gameState.wyrMyPick !== null) return;
+            gameState.wyrMyPick = idx;
+            sendGameMsg('wyr', 'pick', idx);
+            renderGameUI();
+          });
+          grid.appendChild(btn);
+        });
+        gameBody.appendChild(grid);
+
+        const footer = document.createElement('div');
+        footer.className = 'game-footer';
+
+        const status = document.createElement('span');
+        status.className = 'game-sub-label';
+        if (bothPicked) {
+          status.textContent =
+            gameState.wyrMyPick === gameState.wyrStrangerPick
+              ? 'You both picked the same answer!'
+              : 'Opposite picks! Debate it in chat.';
+        } else if (gameState.wyrMyPick !== null) {
+          status.textContent = 'Waiting for stranger to pick...';
+        } else if (gameState.wyrStrangerPick !== null) {
+          status.textContent = 'Stranger already picked — your turn!';
+        } else {
+          status.textContent = 'Pick A or B to reveal both answers.';
+        }
+
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'game-mini-btn';
+        nextBtn.textContent = 'Next Question';
+        nextBtn.addEventListener('click', () => startWyrRound(true));
+
+        footer.appendChild(status);
+        footer.appendChild(nextBtn);
+        gameBody.appendChild(footer);
+        return;
+      }
+
+      // Two Truths & a Lie
+      if (gameState.truthsMode === 'write') {
+        const title = document.createElement('div');
+        title.className = 'game-prompt-label';
+        title.textContent = 'Write 2 truths and 1 lie (tap Truth/Lie to mark the lie):';
+        gameBody.appendChild(title);
+
+        for (let i = 0; i < 3; i += 1) {
+          const row = document.createElement('div');
+          row.className = 'truths-row';
+
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.maxLength = 120;
+          inp.placeholder = `Statement #${i + 1}`;
+          inp.value = gameState.truthsInputs[i];
+          inp.addEventListener('input', () => {
+            gameState.truthsInputs[i] = inp.value;
+            sendBtnEl.disabled = gameState.truthsInputs.some((v) => !v.trim());
+          });
+
+          const toggle = document.createElement('button');
+          toggle.type = 'button';
+          const isLie = gameState.truthsLieIndex === i;
+          toggle.className = `lie-toggle${isLie ? ' is-lie' : ''}`;
+          toggle.textContent = isLie ? 'Lie' : 'Truth';
+          toggle.addEventListener('click', () => {
+            gameState.truthsLieIndex = i;
+            renderGameUI();
+          });
+
+          row.appendChild(inp);
+          row.appendChild(toggle);
+          gameBody.appendChild(row);
+        }
+
+        const footer = document.createElement('div');
+        footer.className = 'game-footer';
+
+        const hint = document.createElement('span');
+        hint.className = 'game-sub-label';
+        hint.textContent = `Lie marked: #${gameState.truthsLieIndex + 1}`;
+
+        const sendBtnEl = document.createElement('button');
+        sendBtnEl.type = 'button';
+        sendBtnEl.className = 'game-mini-btn accent';
+        sendBtnEl.textContent = 'Send to Stranger';
+        sendBtnEl.disabled = gameState.truthsInputs.some((v) => !v.trim());
+        sendBtnEl.addEventListener('click', () => {
+          const clean = gameState.truthsInputs.map((v) => v.trim().slice(0, 120));
+          if (clean.some((v) => !v)) return;
+          gameState.truthsInputs = clean;
+          gameState.truthsGuessIndex = null;
+          gameState.truthsMode = 'waiting_guess';
+          sendGameMsg('truths', 'stmt_a', clean[0]);
+          sendGameMsg('truths', 'stmt_b', clean[1]);
+          sendGameMsg('truths', 'stmt_c', clean[2]);
+          sendGameMsg('truths', 'ready', null);
+          renderGameUI();
+        });
+
+        footer.appendChild(hint);
+        footer.appendChild(sendBtnEl);
+        gameBody.appendChild(footer);
+        return;
+      }
+
+      if (gameState.truthsMode === 'waiting_partner') {
+        const title = document.createElement('div');
+        title.className = 'game-prompt-label';
+        title.textContent = 'Stranger is writing 2 truths and a lie...';
+        gameBody.appendChild(title);
+
+        const footer = document.createElement('div');
+        footer.className = 'game-footer';
+
+        const sub = document.createElement('span');
+        sub.className = 'game-sub-label';
+        sub.textContent = 'You will guess once they submit.';
+
+        const writeInstead = document.createElement('button');
+        writeInstead.type = 'button';
+        writeInstead.className = 'game-mini-btn';
+        writeInstead.textContent = 'Write Mine Instead';
+        writeInstead.addEventListener('click', () => startTruthsRound(true));
+
+        footer.appendChild(sub);
+        footer.appendChild(writeInstead);
+        gameBody.appendChild(footer);
+        return;
+      }
+
+      if (gameState.truthsMode === 'waiting_guess' || gameState.truthsMode === 'writer_revealed') {
+        const revealed = gameState.truthsMode === 'writer_revealed';
+        const title = document.createElement('div');
+        title.className = 'game-prompt-label';
+        title.textContent = revealed
+          ? gameState.truthsGuessIndex === gameState.truthsLieIndex
+            ? `Stranger guessed #${gameState.truthsGuessIndex + 1} — they caught your lie!`
+            : `Stranger guessed #${gameState.truthsGuessIndex + 1} — fooled them! Your lie was #${gameState.truthsLieIndex + 1}.`
+          : 'Waiting for stranger to spot your lie...';
+        gameBody.appendChild(title);
+
+        gameState.truthsInputs.forEach((stmt, idx) => {
+          const item = document.createElement('div');
+          const isLie = idx === gameState.truthsLieIndex;
+          item.className = `truths-guess-btn ${isLie ? 'actual-lie' : 'actual-truth'}`;
+          item.style.cursor = 'default';
+          item.textContent = `#${idx + 1} (${isLie ? 'Lie' : 'Truth'}): ${stmt}`;
+          gameBody.appendChild(item);
+        });
+
+        if (revealed) {
+          const footer = document.createElement('div');
+          footer.className = 'game-footer';
+          const sub = document.createElement('span');
+          sub.className = 'game-sub-label';
+          sub.textContent = 'Round complete!';
+          const swapBtn = document.createElement('button');
+          swapBtn.type = 'button';
+          swapBtn.className = 'game-mini-btn accent';
+          swapBtn.textContent = 'Play Again';
+          swapBtn.addEventListener('click', () => startTruthsRound(true));
+          footer.appendChild(sub);
+          footer.appendChild(swapBtn);
+          gameBody.appendChild(footer);
+        }
+        return;
+      }
+
+      // Guesser view
+      const isRevealed = gameState.truthsMode === 'guesser_revealed';
+      const title = document.createElement('div');
+      title.className = 'game-prompt-label';
+      if (!isRevealed) {
+        title.textContent =
+          gameState.truthsGuessIndex === null
+            ? 'Tap the statement you think is the LIE:'
+            : `You guessed #${gameState.truthsGuessIndex + 1} — revealing...`;
+      } else {
+        title.textContent =
+          gameState.truthsGuessIndex === gameState.truthsLieIndex
+            ? `Correct! #${gameState.truthsLieIndex + 1} was the lie.`
+            : `Not quite! #${gameState.truthsLieIndex + 1} was the lie.`;
+      }
+      gameBody.appendChild(title);
+
+      gameState.truthsReceived.forEach((stmt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'truths-guess-btn';
+        btn.disabled = gameState.truthsGuessIndex !== null;
+
+        if (isRevealed) {
+          btn.classList.add(idx === gameState.truthsLieIndex ? 'actual-lie' : 'actual-truth');
+        } else if (gameState.truthsGuessIndex === idx) {
+          btn.classList.add('guessed');
+        }
+
+        const labelTag = isRevealed
+          ? idx === gameState.truthsLieIndex
+            ? ' [LIE]'
+            : ' [TRUTH]'
+          : '';
+        btn.textContent = `#${idx + 1}: ${stmt}${labelTag}`;
+
+        btn.addEventListener('click', () => {
+          if (gameState.truthsGuessIndex !== null) return;
+          gameState.truthsGuessIndex = idx;
+          sendGameMsg('truths', 'guess', idx);
+          renderGameUI();
+        });
+        gameBody.appendChild(btn);
+      });
+
+      if (isRevealed) {
+        const footer = document.createElement('div');
+        footer.className = 'game-footer';
+        const sub = document.createElement('span');
+        sub.className = 'game-sub-label';
+        sub.textContent = 'Your turn to write one!';
+        const yourTurnBtn = document.createElement('button');
+        yourTurnBtn.type = 'button';
+        yourTurnBtn.className = 'game-mini-btn accent';
+        yourTurnBtn.textContent = 'Write Yours';
+        yourTurnBtn.addEventListener('click', () => startTruthsRound(true));
+        footer.appendChild(sub);
+        footer.appendChild(yourTurnBtn);
+        gameBody.appendChild(footer);
+      }
+    }
+
+    gameBtn.addEventListener('click', () => {
+      if (appState !== 'connected') return;
+      gifPanel.classList.remove('open');
+      const isOpen = gamePanel.classList.toggle('open');
+      if (isOpen) {
+        if (gameState.activeGame === 'wyr') {
+          startWyrRound(true);
+        } else {
+          startTruthsRound(true);
+        }
+      }
+    });
+
+    tabWyr.addEventListener('click', () => startWyrRound(true));
+    tabTruths.addEventListener('click', () => startTruthsRound(true));
+
+    closeGameBtn.addEventListener('click', () => {
+      sendGameMsg(gameState.activeGame, 'close', null);
+      gamePanel.classList.remove('open');
+    });
+
+    socket.on('game-msg', ({ game, step, data } = {}) => {
+      if (appState !== 'connected') return;
+
+      if (game === 'wyr') {
+        if (step === 'close') {
+          gamePanel.classList.remove('open');
+          return;
+        }
+        gifPanel.classList.remove('open');
+        gamePanel.classList.add('open');
+        gameState.activeGame = 'wyr';
+
+        if (step === 'prompt' && Number.isInteger(data) && WYR_PROMPTS[data]) {
+          gameState.wyrIndex = data;
+          gameState.wyrMyPick = null;
+          gameState.wyrStrangerPick = null;
+        } else if (step === 'pick' && (data === 0 || data === 1)) {
+          gameState.wyrStrangerPick = data;
+        }
+        renderGameUI();
+        return;
+      }
+
+      if (game === 'truths') {
+        if (step === 'close') {
+          gamePanel.classList.remove('open');
+          return;
+        }
+        gifPanel.classList.remove('open');
+        gamePanel.classList.add('open');
+        gameState.activeGame = 'truths';
+
+        if (step === 'invite') {
+          gameState.truthsMode = 'waiting_partner';
+          gameState.truthsGuessIndex = null;
+          gameState.truthsReceived = ['', '', ''];
+        } else if (step === 'stmt_a' && typeof data === 'string') {
+          gameState.truthsReceived[0] = data;
+        } else if (step === 'stmt_b' && typeof data === 'string') {
+          gameState.truthsReceived[1] = data;
+        } else if (step === 'stmt_c' && typeof data === 'string') {
+          gameState.truthsReceived[2] = data;
+        } else if (step === 'ready') {
+          if (gameState.truthsReceived.every((s) => s.length > 0)) {
+            gameState.truthsGuessIndex = null;
+            gameState.truthsMode = 'guess';
+          }
+        } else if (step === 'guess' && (data === 0 || data === 1 || data === 2)) {
+          gameState.truthsGuessIndex = data;
+          gameState.truthsMode = 'writer_revealed';
+          sendGameMsg('truths', 'reveal', gameState.truthsLieIndex);
+        } else if (step === 'reveal' && (data === 0 || data === 1 || data === 2)) {
+          gameState.truthsLieIndex = data;
+          gameState.truthsMode = 'guesser_revealed';
+        }
+        renderGameUI();
+      }
+    });
 
     // GIFs
     function appendGif(url, type) {
@@ -1906,6 +2632,7 @@
 
     let gifTimer = null;
     gifBtn.addEventListener('click', () => {
+      gamePanel.classList.remove('open');
       const open = gifPanel.classList.toggle('open');
       if (open) {
         gifSearch.focus();
@@ -2067,6 +2794,11 @@
           closeReportMenu();
           return;
         }
+        if (gamePanel.classList.contains('open')) {
+          sendGameMsg(gameState.activeGame, 'close', null);
+          gamePanel.classList.remove('open');
+          return;
+        }
         if (appState === 'connected' || appState === 'searching') {
           triggerStartOrSkip();
         }
@@ -2184,6 +2916,13 @@
       }
     });
 
+    mirrorCamBtn.addEventListener('click', () => {
+      if (facingMode !== 'user') return;
+      isFrontMirrored = !isFrontMirrored;
+      syncLocalMirrorUI();
+    });
+
+    syncLocalMirrorUI();
     syncRemoteBlurUI();
 
     if (hasAgreedRules) {
