@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>PeerStream — Random Video Chat</title>
   <script src="https://cdn.socket.io/4.8.4/socket.io.min.js" crossorigin="anonymous"></script>
   <style>
@@ -26,20 +26,27 @@
       margin: 0;
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    body {
+    html, body {
       background: var(--bg);
       color: var(--text);
       height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
       display: flex;
       flex-direction: column;
-      overflow: hidden;
     }
 
     header {
-      height: 58px;
-      padding: 0 20px;
+      height: 54px;
+      padding: 0 16px;
+      padding-top: env(safe-area-inset-top);
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -51,15 +58,15 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-weight: 600;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       letter-spacing: -0.01em;
     }
 
     .brand-dot {
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: var(--accent);
     }
@@ -67,8 +74,8 @@
     .header-meta {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 0.85rem;
+      gap: 8px;
+      font-size: 0.82rem;
       color: var(--muted);
     }
 
@@ -78,7 +85,8 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       color: var(--text);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
+      white-space: nowrap;
     }
 
     main {
@@ -95,6 +103,7 @@
       grid-template-rows: 1fr 1fr;
       gap: 14px;
       min-height: 0;
+      position: relative;
     }
 
     .video-card {
@@ -115,39 +124,45 @@
       background: #0a0e12;
     }
 
-    #localVideo {
+    #localVideo.mirrored {
       transform: scaleX(-1);
     }
 
     .video-badge {
       position: absolute;
-      bottom: 12px;
-      left: 12px;
+      bottom: 10px;
+      left: 10px;
       background: rgba(15, 20, 25, 0.78);
       backdrop-filter: blur(6px);
       border: 1px solid var(--border);
-      padding: 5px 10px;
+      padding: 4px 9px;
       border-radius: 8px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       color: var(--text);
+      z-index: 3;
     }
 
     .media-controls {
       position: absolute;
-      bottom: 12px;
-      right: 12px;
+      bottom: 10px;
+      right: 10px;
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      z-index: 6;
     }
 
     .icon-btn {
-      background: rgba(15, 20, 25, 0.82);
+      background: rgba(15, 20, 25, 0.84);
+      backdrop-filter: blur(6px);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 10px;
+      padding: 7px 11px;
+      min-height: 36px;
       border-radius: 8px;
       font-size: 0.78rem;
+      font-weight: 500;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .icon-btn.off {
@@ -162,10 +177,11 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       background: rgba(10, 14, 18, 0.86);
       text-align: center;
-      padding: 20px;
+      padding: 18px;
+      z-index: 2;
     }
 
     .overlay-status.hidden {
@@ -173,8 +189,8 @@
     }
 
     .spinner {
-      width: 30px;
-      height: 30px;
+      width: 28px;
+      height: 28px;
       border: 3px solid var(--border);
       border-top-color: var(--accent);
       border-radius: 50%;
@@ -195,16 +211,41 @@
     }
 
     .interests-bar {
-      padding: 12px 14px;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 8px;
+      flex-shrink: 0;
     }
 
-    .interests-bar label {
+    .interests-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .interests-header label {
       font-size: 0.78rem;
       color: var(--muted);
+    }
+
+    .interests-toggle {
+      display: none;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+
+    .interests-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     .interests-input-row {
@@ -214,12 +255,13 @@
 
     input[type="text"] {
       flex: 1;
+      min-width: 0;
       background: var(--surface-alt);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 9px 12px;
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       outline: none;
     }
 
@@ -250,23 +292,26 @@
       border: none;
       color: var(--muted);
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
+      padding: 0 2px;
     }
 
     .messages {
       flex: 1;
-      padding: 14px;
+      padding: 12px;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      min-height: 0;
     }
 
     .msg {
-      max-width: 82%;
-      padding: 9px 12px;
+      max-width: 84%;
+      padding: 8px 12px;
       border-radius: 10px;
-      font-size: 0.88rem;
+      font-size: 0.9rem;
       line-height: 1.4;
       word-break: break-word;
     }
@@ -287,33 +332,39 @@
       align-self: center;
       background: transparent;
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       text-align: center;
-      padding: 4px 8px;
+      padding: 3px 8px;
     }
 
     .typing-note {
-      padding: 0 14px 6px;
-      font-size: 0.76rem;
+      padding: 0 12px 4px;
+      font-size: 0.75rem;
       color: var(--muted);
-      min-height: 20px;
+      min-height: 18px;
+      flex-shrink: 0;
     }
 
     .controls-bar {
-      padding: 12px 14px;
+      padding: 10px 12px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       display: flex;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .btn {
       border: none;
       border-radius: 8px;
-      padding: 10px 16px;
+      padding: 10px 14px;
+      min-height: 44px;
       font-weight: 600;
       font-size: 0.88rem;
       cursor: pointer;
       transition: background 0.15s ease;
+      touch-action: manipulation;
+      white-space: nowrap;
     }
 
     .btn:disabled {
@@ -324,7 +375,7 @@
     .btn-primary {
       background: var(--accent);
       color: #fff;
-      min-width: 112px;
+      min-width: 96px;
     }
 
     .btn-primary:hover:not(:disabled) {
@@ -334,7 +385,7 @@
     .btn-skip {
       background: var(--danger);
       color: #fff;
-      min-width: 112px;
+      min-width: 96px;
     }
 
     .btn-skip:hover:not(:disabled) {
@@ -344,17 +395,97 @@
     .btn-confirm {
       background: var(--warn);
       color: #0f1419;
-      min-width: 112px;
+      min-width: 96px;
     }
 
+    /* Mobile Responsive Layout */
     @media (max-width: 820px) {
-      main {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1.1fr 1fr;
+      header {
+        height: 48px;
+        padding: 0 12px;
       }
+
+      main {
+        display: flex;
+        flex-direction: column;
+        padding: 8px;
+        gap: 8px;
+      }
+
       .video-column {
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: 1fr;
+        display: block;
+        flex: 0 0 44%;
+        min-height: 200px;
+        max-height: 360px;
+      }
+
+      #remoteCard {
+        width: 100%;
+        height: 100%;
+      }
+
+      #localCard {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 96px;
+        height: 132px;
+        z-index: 5;
+        border: 1px solid rgba(230, 236, 242, 0.22);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+        border-radius: 10px;
+      }
+
+      #localCard .video-badge {
+        bottom: 5px;
+        left: 5px;
+        padding: 2px 6px;
+        font-size: 0.68rem;
+      }
+
+      .media-controls {
+        bottom: 10px;
+        right: 10px;
+      }
+
+      .icon-btn {
+        padding: 7px 10px;
+        min-height: 38px;
+        font-size: 0.76rem;
+      }
+
+      .chat-column {
+        flex: 1;
+        min-height: 0;
+      }
+
+      .interests-bar {
+        padding: 7px 10px;
+      }
+
+      .interests-toggle {
+        display: inline-block;
+      }
+
+      .interests-bar.collapsed .interests-body {
+        display: none;
+      }
+
+      /* Prevent iOS/Android auto-zoom on input focus */
+      input[type="text"] {
+        font-size: 16px;
+        padding: 9px 10px;
+      }
+
+      .controls-bar {
+        padding: 8px 10px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+
+      .btn {
+        padding: 10px 12px;
+        min-width: 82px;
       }
     }
   </style>
@@ -373,39 +504,46 @@
 
   <main>
     <section class="video-column">
-      <div class="video-card">
+      <div id="remoteCard" class="video-card">
         <video id="remoteVideo" autoplay playsinline></video>
         <div class="video-badge">Stranger</div>
         <div id="remoteOverlay" class="overlay-status">
           <div id="overlaySpinner" class="spinner" style="display: none;"></div>
           <div id="overlayTitle" style="font-weight: 600;">Ready to connect</div>
           <div id="overlaySub" style="font-size: 0.82rem; color: var(--muted);">
-            Click Start to match with someone online right now.
+            Tap Start to match with someone online right now.
           </div>
         </div>
       </div>
 
-      <div class="video-card">
-        <video id="localVideo" autoplay muted playsinline></video>
+      <div id="localCard" class="video-card">
+        <video id="localVideo" class="mirrored" autoplay muted playsinline></video>
         <div class="video-badge">You</div>
-        <div class="media-controls">
-          <button id="toggleMicBtn" class="icon-btn" type="button">Mic On</button>
-          <button id="toggleCamBtn" class="icon-btn" type="button">Cam On</button>
-        </div>
+      </div>
+
+      <div class="media-controls">
+        <button id="toggleMicBtn" class="icon-btn" type="button">Mic On</button>
+        <button id="toggleCamBtn" class="icon-btn" type="button">Cam On</button>
+        <button id="flipCamBtn" class="icon-btn" type="button">Flip</button>
       </div>
     </section>
 
     <section class="chat-column">
-      <div class="interests-bar">
-        <label for="interestInput">Interests (optional — press Enter to add)</label>
-        <div class="interests-input-row">
-          <input id="interestInput" type="text" placeholder="e.g. coding, music, gaming" maxlength="24" />
+      <div id="interestsBar" class="interests-bar collapsed">
+        <div class="interests-header">
+          <label id="interestsLabel" for="interestInput">Interests (optional)</label>
+          <button id="toggleInterestsBtn" class="interests-toggle" type="button">Add Tags</button>
         </div>
-        <div id="tagList" class="tag-list"></div>
+        <div class="interests-body">
+          <div class="interests-input-row">
+            <input id="interestInput" type="text" placeholder="e.g. coding, music, gaming (Enter)" maxlength="24" />
+          </div>
+          <div id="tagList" class="tag-list"></div>
+        </div>
       </div>
 
       <div id="messages" class="messages">
-        <div class="msg system">Allow camera and microphone access, then press Start.</div>
+        <div class="msg system">Allow camera and microphone access, then tap Start.</div>
       </div>
 
       <div id="typingNote" class="typing-note"></div>
@@ -413,7 +551,7 @@
       <form id="chatForm" class="controls-bar">
         <button id="actionBtn" class="btn btn-primary" type="button">Start</button>
         <input id="chatInput" type="text" placeholder="Say hello..." autocomplete="off" disabled />
-        <button id="sendBtn" class="btn btn-primary" type="submit" style="min-width: 76px;" disabled>Send</button>
+        <button id="sendBtn" class="btn btn-primary" type="submit" style="min-width: 68px;" disabled>Send</button>
       </form>
     </section>
   </main>
@@ -447,10 +585,14 @@
     const sendBtn = document.getElementById('sendBtn');
     const messagesEl = document.getElementById('messages');
     const typingNoteEl = document.getElementById('typingNote');
+    const interestsBar = document.getElementById('interestsBar');
+    const interestsLabel = document.getElementById('interestsLabel');
+    const toggleInterestsBtn = document.getElementById('toggleInterestsBtn');
     const interestInput = document.getElementById('interestInput');
     const tagListEl = document.getElementById('tagList');
     const toggleMicBtn = document.getElementById('toggleMicBtn');
     const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const flipCamBtn = document.getElementById('flipCamBtn');
 
     let localStream = null;
     let peerConnection = null;
@@ -460,6 +602,9 @@
     let confirmTimer = null;
     let typingTimeout = null;
     let interests = [];
+    let facingMode = 'user';
+    let isMicEnabled = true;
+    let isCamEnabled = true;
 
     function appendMessage(text, type = 'system') {
       const div = document.createElement('div');
@@ -483,7 +628,7 @@
       if (appState === 'idle') {
         actionBtn.textContent = 'Start';
         actionBtn.className = 'btn btn-primary';
-        connStatusEl.textContent = socket.connected ? 'Ready' : 'Waking Server...';
+        connStatusEl.textContent = socket.connected ? 'Ready' : 'Waking...';
         chatInput.disabled = true;
         sendBtn.disabled = true;
       } else if (appState === 'searching') {
@@ -493,12 +638,14 @@
         chatInput.disabled = true;
         sendBtn.disabled = true;
       } else if (appState === 'connected') {
-        actionBtn.textContent = 'Skip (Esc)';
+        actionBtn.textContent = window.innerWidth <= 820 ? 'Skip' : 'Skip (Esc)';
         actionBtn.className = 'btn btn-skip';
-        connStatusEl.textContent = 'Connected';
+        connStatusEl.textContent = 'Live';
         chatInput.disabled = false;
         sendBtn.disabled = false;
-        chatInput.focus();
+        if (window.innerWidth > 820) {
+          chatInput.focus();
+        }
       }
     }
 
@@ -526,17 +673,28 @@
       return canvas.captureStream(30);
     }
 
-    async function ensureLocalMedia() {
-      if (localStream) return localStream;
+    async function ensureLocalMedia(forceRefresh = false) {
+      if (localStream && !forceRefresh) return localStream;
+
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+      }
+
       try {
         localStream = await navigator.mediaDevices.getUserMedia({
-          video: true,
+          video: { facingMode },
           audio: true
         });
+        localStream.getAudioTracks().forEach((t) => { t.enabled = isMicEnabled; });
+        localStream.getVideoTracks().forEach((t) => { t.enabled = isCamEnabled; });
+        localVideo.classList.toggle('mirrored', facingMode === 'user');
       } catch (_err) {
-        appendMessage('Camera/mic blocked or unavailable — using simulated video stream.', 'system');
+        if (!localStream) {
+          appendMessage('Camera/mic blocked or unavailable — using simulated video stream.', 'system');
+        }
         localStream = createFallbackCanvasStream();
       }
+
       localVideo.srcObject = localStream;
       return localStream;
     }
@@ -616,7 +774,7 @@
     });
 
     socket.on('connect_error', () => {
-      connStatusEl.textContent = 'Waking Server...';
+      connStatusEl.textContent = 'Waking...';
     });
 
     socket.on('online-count', (count) => {
@@ -629,17 +787,19 @@
       setOverlay(
         true,
         'Waiting for someone to join...',
-        'Open this link in another tab or on your phone to test.',
+        'Open this link on another device or tab to test.',
         true
       );
     });
 
     socket.on('matched', async ({ initiator, sharedInterests }) => {
       appState = 'connected';
+      interestsBar.classList.add('collapsed');
+      toggleInterestsBtn.textContent = interests.length ? `Tags (${interests.length})` : 'Add Tags';
       updateActionButton();
       messagesEl.innerHTML = '';
       if (sharedInterests && sharedInterests.length > 0) {
-        appendMessage(`Connected! You both like: ${sharedInterests.join(', ')}`, 'system');
+        appendMessage(`Connected! Shared interests: ${sharedInterests.join(', ')}`, 'system');
       } else {
         appendMessage('Connected with a random stranger. Say hi!', 'system');
       }
@@ -704,14 +864,14 @@
         closePeer();
         appState = 'idle';
         updateActionButton();
-        setOverlay(true, 'Stopped', 'Press Start whenever you are ready.', false);
+        setOverlay(true, 'Stopped', 'Tap Start whenever you are ready.', false);
         return;
       }
 
       if (appState === 'connected') {
         if (!confirmSkip) {
           confirmSkip = true;
-          actionBtn.textContent = 'Sure? (Esc)';
+          actionBtn.textContent = 'Sure?';
           actionBtn.className = 'btn btn-confirm';
           confirmTimer = setTimeout(() => {
             confirmSkip = false;
@@ -754,6 +914,16 @@
       typingTimeout = setTimeout(() => socket.emit('typing', false), 1200);
     });
 
+    toggleInterestsBtn.addEventListener('click', () => {
+      const isCollapsed = interestsBar.classList.toggle('collapsed');
+      if (!isCollapsed) {
+        toggleInterestsBtn.textContent = 'Done';
+        interestInput.focus();
+      } else {
+        toggleInterestsBtn.textContent = interests.length ? `Tags (${interests.length})` : 'Add Tags';
+      }
+    });
+
     function renderTags() {
       tagListEl.innerHTML = '';
       interests.forEach((tag, idx) => {
@@ -766,6 +936,12 @@
         });
         tagListEl.appendChild(span);
       });
+      interestsLabel.textContent = interests.length
+        ? `Interests (${interests.length}/6)`
+        : 'Interests (optional)';
+      if (interestsBar.classList.contains('collapsed')) {
+        toggleInterestsBtn.textContent = interests.length ? `Tags (${interests.length})` : 'Add Tags';
+      }
     }
 
     interestInput.addEventListener('keydown', (e) => {
@@ -784,18 +960,33 @@
       if (!localStream) return;
       const track = localStream.getAudioTracks()[0];
       if (!track) return;
-      track.enabled = !track.enabled;
-      toggleMicBtn.textContent = track.enabled ? 'Mic On' : 'Mic Muted';
-      toggleMicBtn.classList.toggle('off', !track.enabled);
+      isMicEnabled = !track.enabled;
+      track.enabled = isMicEnabled;
+      toggleMicBtn.textContent = isMicEnabled ? 'Mic On' : 'Muted';
+      toggleMicBtn.classList.toggle('off', !isMicEnabled);
     });
 
     toggleCamBtn.addEventListener('click', () => {
       if (!localStream) return;
       const track = localStream.getVideoTracks()[0];
       if (!track) return;
-      track.enabled = !track.enabled;
-      toggleCamBtn.textContent = track.enabled ? 'Cam On' : 'Cam Off';
-      toggleCamBtn.classList.toggle('off', !track.enabled);
+      isCamEnabled = !track.enabled;
+      track.enabled = isCamEnabled;
+      toggleCamBtn.textContent = isCamEnabled ? 'Cam On' : 'Cam Off';
+      toggleCamBtn.classList.toggle('off', !isCamEnabled);
+    });
+
+    flipCamBtn.addEventListener('click', async () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      const newStream = await ensureLocalMedia(true);
+      const newVideoTrack = newStream.getVideoTracks()[0];
+
+      if (peerConnection && newVideoTrack) {
+        const sender = peerConnection.getSenders().find((s) => s.track && s.track.kind === 'video');
+        if (sender) {
+          await sender.replaceTrack(newVideoTrack);
+        }
+      }
     });
 
     // Initialize local preview on load
